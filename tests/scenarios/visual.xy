@@ -1,0 +1,34 @@
+# HOME's third page, Visual: the tracks as rings; HOME turns Arrange, Song, Visual; its keys and knobs are Arrange's
+wait 200
+tap HOME
+expect page Arrange
+tap HOME
+expect page Song
+tap HOME
+expect page Visual
+wait 40
+shot visual.png
+tap HOME
+expect page Arrange
+turn SELECT 1
+turn SELECT 1
+expect page Visual
+# a white key: a scene (a new one, a copy of the one playing); a black key: a track's mute; KNOB 1: the tempo
+expect scene 1
+tapkey w1
+expect scene 2
+tapkey b0
+wait 20
+expect mute 1
+tapkey b0
+wait 20
+expect mute 0
+spin K1 20
+wait 40
+expect tempo 140
+tap PLAY
+wait 600
+expect playing 1
+expect page Visual
+shot visual_playing.png
+tap PLAY

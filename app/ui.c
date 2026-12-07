@@ -1739,7 +1739,7 @@ static void track_step(int e)
             n--;
     }
     i = ((i + d * n) % N + N) % N;
-    if (L[i] == AUX_WEAVE && ui.page == P_ARRANGE)   /* (Arrange has no WEAVE row: past it) */
+    if (L[i] == AUX_WEAVE && ARR_PG(ui.page))   /* (Arrange has no WEAVE row: past it) */
         i = ((i + d) % N + N) % N;
     if (L[i] == AUX_MOD)
         ui.mod_lane = (uint8_t)(d > 0 ? 0 : NMODL - 1);   /* (its first lane from below, its last from above) */
@@ -1938,7 +1938,7 @@ static void key_down(int k)
         say(proj.trk[AUX_BRAIN].par[q] & bit ? "LFO ON" : "LFO OFF", TRACK_NAME[b]);
         return;
     }
-    if (p == P_ARRANGE || p == P_SONG) {
+    if (ARR_PG(p) || p == P_SONG) {
         if (w >= 0) {
             if (p == P_SONG) {
                 song_t *sg = &pats.song;
@@ -1967,7 +1967,7 @@ static void key_down(int k)
             }
             {
                 int kh = kit_mute_hold();
-                if (p == P_ARRANGE && kh >= 0) {   /* a kit's black key held: white keys 1-11 its sounds' mutes */
+                if (ARR_PG(p) && kh >= 0) {   /* a kit's black key held: white keys 1-11 its sounds' mutes */
                     ui.knote[kh] |= 0x80;            /* (its release then leaves the track as it is) */
                     if (w < NDRUM)
                         kit_sound_mute(ui.knote[kh] & 0x7F, w);
@@ -1982,7 +1982,7 @@ static void key_down(int k)
                 return;
             set_mute(b, !(seq.mute >> b & 1u));
             say(seq.mute >> b & 1u ? "MUTED" : "UNMUTED", TRACK_NAME[b]);
-        } else if (b == MOD_BIT && p == P_ARRANGE) {   /* black key 11: the MOD track (its lanes freeze where they are) */
+        } else if (b == MOD_BIT && ARR_PG(p)) {   /* black key 11: the MOD track (its lanes freeze where they are) */
             set_mute(MOD_BIT, !(seq.mute >> MOD_BIT & 1u));
             say(seq.mute >> MOD_BIT & 1u ? "MUTED" : "UNMUTED", "MOD");
         }
@@ -2216,7 +2216,7 @@ static int key_plays(int k, int *tr, int *nt)
             return 0;
         if (p == P_GLFO && ((w >= 0 && w < NDRUM + 1) || (b >= 0 && b < NTRK)))
             return 0;
-        if (p == P_ARRANGE || p == P_SONG || p == P_MOD || p == P_WEAVE || p == P_THROWS)
+        if (ARR_PG(p) || p == P_SONG || p == P_MOD || p == P_WEAVE || p == P_THROWS)
             return 0;
         if (steps_page(p) && trk == AUX_WEAVE)
             return 0;
@@ -2414,7 +2414,8 @@ static void page_button(int b)
     for (uint32_t i = 0; i < NPAGE_BTN; i++)
         if (PAGE_BTN[i].btn == b) {
             const int on_glo = page_group(ui.page) == G_GLO;
-            ui.page = (uint8_t)(b == B_HOME && ui.page == P_ARRANGE ? P_SONG : grp_page((int)i, 0));
+            ui.page = (uint8_t)(b == B_HOME && ui.page == P_ARRANGE ? P_SONG   /* (HOME: Arrange, Song, Visual in turn) */
+                                 : b == B_HOME && ui.page == P_SONG ? P_VIS : grp_page((int)i, 0));
             if (b == B_GLO && !on_glo && page_group(ui.glo_pg) == G_GLO && grp_index(ui.glo_pg) >= 0)
                 ui.page = ui.glo_pg;                 /* GLO: the page last visited (on a GLO page: Mix) */
             if (b == B_GLO)
@@ -2524,7 +2525,7 @@ static void button_up(int b)
             pattern_octave(sel_trk(), d);           /* SEQ held: the pattern's notes an octave down or up */
             break;
         }
-        if ((ui.page == P_ARRANGE || ui.page == P_SONG) && !home_held()) {   /* the white keys' scenes: 1-16, 17-32 */
+        if ((ARR_PG(ui.page) || ui.page == P_SONG) && !home_held()) {   /* the white keys' scenes: 1-16, 17-32 */
             ui.scene_pg = (uint8_t)(d > 0);
             say("SCENES", ui.scene_pg ? "17 to 32" : "1 to 16");
             break;
@@ -3369,7 +3370,7 @@ static void knob_do(int k, int32_t e)
             weave_set(trk, -1, -1, -1);          /* (applied, marked unsaved) */
         }
         return;
-    case P_ARRANGE: arrange_knob(k, e); return;
+    case P_ARRANGE: case P_VIS: arrange_knob(k, e); return;
     case P_SONG: song_knob(k, e); return;
     case P_STEPS: steps_knob(k, e); return;
     case P_BAR: bar_knob(k, e); return;
@@ -3445,7 +3446,7 @@ static void presets(int32_t e)
         return;
     }
     switch (ui.page) {
-    case P_ARRANGE:
+    case P_ARRANGE: case P_VIS:
         scene_go(scene_next(d), scene_when());
         break;
     case P_SONG:
@@ -5401,13 +5402,13 @@ static void leds(void)
                     k |= 1u << BLACK_K[i];
             k |= 1u << WHITE_K[ks >= 1 && ks <= NDRUM ? ks - 1 : NDRUM];
             k |= ui.keys;
-        } else if (ui.page == P_ARRANGE && kit_mute_hold() >= 0) {   /* a kit's black key held: its sounds playing */
+        } else if (ARR_PG(ui.page) && kit_mute_hold() >= 0) {   /* a kit's black key held: its sounds playing */
             int ks = kit_slot(ui.knote[kit_mute_hold()] & 0x7F);
             for (i = 0; i < NDRUM; i++)
                 if (ks < 0 || !(seq.kmute[ks] >> i & 1u))
                     k |= 1u << WHITE_K[i];
             k |= 1u << kit_mute_hold();
-        } else if (ui.page == P_ARRANGE) {       /* the page of scenes on the white keys (scene_pg) */
+        } else if (ARR_PG(ui.page)) {       /* the page of scenes on the white keys (scene_pg) */
             int f = ui.scene_pg * 16;
             for (i = 0; i < 16; i++)
                 if (pats.scene[f + i].used)
@@ -5726,7 +5727,7 @@ static void sp_main(void)
                     }
                 sp_cat(". ");
             }
-    } else if (ui.page == P_ARRANGE) {
+    } else if (ARR_PG(ui.page)) {
         int n = 0;
         sp_cat("muted: ");
         for (int t = 0; t <= MOD_BIT; t++)
